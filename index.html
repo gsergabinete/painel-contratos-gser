@@ -2,7 +2,6 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Painel Executivo — Contratos GSER</title>
 <style>
@@ -34,7 +33,11 @@
   .panel.active{display:block;}
 
   .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;}
-  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;}
+  .kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;cursor:pointer;transition:box-shadow .12s,border-color .12s;}
+  .kpi:hover{border-color:var(--border-strong);box-shadow:0 1px 4px rgba(0,0,0,.06);}
+  .kpi:active{transform:scale(0.99);}
+  .kpi-part{cursor:pointer;text-decoration:underline;text-decoration-color:transparent;transition:text-decoration-color .12s;}
+  .kpi-part:hover{text-decoration-color:currentColor;}
   .kpi .label{font-size:12px;color:var(--text-2);margin-bottom:6px;}
   .kpi .value{font-size:22px;font-weight:600;}
   .kpi.warn{background:var(--warn-bg);} .kpi.warn .value{color:var(--warn);} .kpi.warn .label{color:var(--warn);}
@@ -52,6 +55,9 @@
   .toolbar input[type=text]{flex:1;min-width:200px;padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;background:var(--surface);color:var(--text);}
   .toolbar select{padding:8px 10px;border:1px solid var(--border-strong);border-radius:8px;font-size:13px;background:var(--surface);color:var(--text);}
   .toolbar .count{font-size:12px;color:var(--text-muted);white-space:nowrap;}
+  .filter-chip{display:inline-flex;align-items:center;gap:10px;background:var(--accent-bg);color:var(--accent-strong);font-size:12.5px;font-weight:500;padding:6px 12px;border-radius:8px;margin-bottom:12px;}
+  .filter-chip button{appearance:none;background:none;border:none;color:var(--accent-strong);font-weight:600;cursor:pointer;font-size:12.5px;padding:0;}
+  .filter-chip button:hover{text-decoration:underline;}
 
   table{width:100%;border-collapse:collapse;font-size:12.5px;background:var(--surface);}
   thead th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:9px 10px;font-weight:600;color:var(--text-2);border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;user-select:none;}
@@ -82,44 +88,6 @@
 </style>
 </head>
 <body>
-<div id="senha-gate" style="position:fixed;inset:0;background:#f4f5f7;z-index:99999;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;">
-  <div style="background:#fff;padding:32px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.1);width:320px;text-align:center;">
-    <div style="font-weight:600;font-size:16px;margin-bottom:16px;color:#1a1a1a;">Painel Executivo — Contratos GSER</div>
-    <input type="text" id="user-input" placeholder="Usuário" autocomplete="username" style="width:100%;padding:10px;border:1px solid #e2e4e9;border-radius:6px;font-size:14px;box-sizing:border-box;margin-bottom:10px;" />
-    <input type="password" id="senha-input" placeholder="Senha" autocomplete="current-password" style="width:100%;padding:10px;border:1px solid #e2e4e9;border-radius:6px;font-size:14px;box-sizing:border-box;margin-bottom:12px;" />
-    <button id="senha-btn" style="width:100%;padding:10px;background:#2563eb;color:#fff;border:none;border-radius:6px;font-size:14px;cursor:pointer;">Entrar</button>
-    <div id="senha-erro" style="color:#dc2626;font-size:13px;margin-top:10px;display:none;">Usuário ou senha incorretos.</div>
-  </div>
-</div>
-<script>
-(function(){
-  var USER = "jezoni";
-  var SENHA_HASH = "367d7ca37fcb0b2508536160e3b1df30e74628c9332e6b9a5436bd0eea2f29ee"; // hash SHA-256 da senha
-  async function sha256(msg){
-    const enc = new TextEncoder().encode(msg);
-    const buf = await crypto.subtle.digest("SHA-256", enc);
-    return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
-  }
-  document.getElementById("senha-btn").addEventListener("click", verificar);
-  document.getElementById("senha-input").addEventListener("keydown", function(e){ if(e.key==="Enter") verificar(); });
-  document.getElementById("user-input").addEventListener("keydown", function(e){ if(e.key==="Enter") document.getElementById("senha-input").focus(); });
-  async function verificar(){
-    var u = document.getElementById("user-input").value.trim();
-    var p = document.getElementById("senha-input").value;
-    var hash = await sha256(p);
-    if(u === USER && hash === SENHA_HASH){
-      sessionStorage.setItem("gser_ok","1");
-      document.getElementById("senha-gate").style.display = "none";
-    } else {
-      document.getElementById("senha-erro").style.display = "block";
-    }
-  }
-  if(sessionStorage.getItem("gser_ok") === "1"){
-    document.getElementById("senha-gate").style.display = "none";
-  }
-})();
-</script>
-
 <div class="wrap">
 
 <header class="top">
@@ -183,20 +151,19 @@ function fmtNum(v){
 }
 
 /* ---------------- TABS ---------------- */
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('active', p.id==='panel-'+name));
+}
 document.querySelectorAll('.tab-btn').forEach(btn=>{
-  btn.addEventListener('click',()=>{
-    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
-  });
+  btn.addEventListener('click',()=> switchTab(btn.dataset.tab));
 });
 
 /* ================= VISÃO GERAL ================= */
 function buildVisao(){
   const ativos = DATA.contratos.filter(c=>c.status==='Ativo');
   const encerrados = DATA.contratos.filter(c=>c.status==='Encerrado');
-  const semStatus = DATA.contratos.filter(c=>c.status==='Não informado');
+  const semStatus = DATA.contratos.filter(c=>c.status!=='Ativo' && c.status!=='Encerrado');
   const valorTotal = ativos.reduce((s,c)=> s+(c.valor||0),0);
   const venc90 = ativos.filter(c=> c.dias!==null && c.dias>=0 && c.dias<=90);
   const venc180 = ativos.filter(c=> c.dias!==null && c.dias>=0 && c.dias<=180);
@@ -222,11 +189,14 @@ function buildVisao(){
   const el = document.getElementById('panel-visao');
   el.innerHTML = `
     <div class="kpis">
-      <div class="kpi"><div class="label">Contratos ativos</div><div class="value">${ativos.length}</div></div>
-      <div class="kpi"><div class="label">Valor total vigente</div><div class="value">${fmtMoney(valorTotal)}</div></div>
-      <div class="kpi warn"><div class="label">Vencendo em 90 dias</div><div class="value">${venc90.length}</div></div>
-      <div class="kpi danger"><div class="label">Vencidos, status ativo</div><div class="value">${vencidosAtivos.length}</div></div>
-      <div class="kpi"><div class="label">Encerrados / sem status</div><div class="value">${encerrados.length} / ${semStatus.length}</div></div>
+      <div class="kpi" data-goto="ativo"><div class="label">Contratos ativos</div><div class="value">${ativos.length}</div></div>
+      <div class="kpi" data-goto="ativo"><div class="label">Valor total vigente</div><div class="value">${fmtMoney(valorTotal)}</div></div>
+      <div class="kpi warn" data-goto="venc90"><div class="label">Vencendo em 90 dias</div><div class="value">${venc90.length}</div></div>
+      <div class="kpi danger" data-goto="vencido"><div class="label">Vencidos, status ativo</div><div class="value">${vencidosAtivos.length}</div></div>
+      <div class="kpi" data-goto="split">
+        <div class="label">Encerrados / sem status</div>
+        <div class="value"><span data-goto="encerrado" class="kpi-part">${encerrados.length}</span> / <span data-goto="semstatus" class="kpi-part">${semStatus.length}</span></div>
+      </div>
     </div>
     <div class="grid2">
       <div class="card"><h3>Valor vigente por coordenação</h3>
@@ -278,25 +248,47 @@ function buildVisao(){
       scales:{x:{ticks:{callback:v=>(v/1e6).toFixed(0)+'M', color:'#8a8f9c'}, grid:{color:'#eef0f3'}},
                y:{grid:{display:false}, ticks:{color:'#5c6270', font:{size:11}}}}}
   });
+
+  el.querySelectorAll('.kpi[data-goto]').forEach(card=>{
+    const key = card.dataset.goto;
+    if(key==='split') return;
+    card.addEventListener('click', ()=> applyVisaoFilter(key));
+  });
+  el.querySelectorAll('.kpi-part[data-goto]').forEach(span=>{
+    span.addEventListener('click', (e)=>{ e.stopPropagation(); applyVisaoFilter(span.dataset.goto); });
+  });
 }
 
 /* ================= LISTA DE CONTRATOS ================= */
 let contratosSort = {key:'valor', dir:-1};
-let contratosFiltro = {q:'', coord:'', status:''};
+let contratosFiltro = {q:'', coord:'', status:'', vencWindow:null};
+
+function applyVisaoFilter(key){
+  contratosFiltro = {q:'', coord:'', status:'', vencWindow:null};
+  if(key==='ativo'){ contratosFiltro.status='Ativo'; }
+  else if(key==='venc90'){ contratosFiltro.status='Ativo'; contratosFiltro.vencWindow=90; }
+  else if(key==='vencido'){ contratosFiltro.status='Ativo'; contratosFiltro.vencWindow='vencido'; }
+  else if(key==='encerrado'){ contratosFiltro.status='Encerrado'; }
+  else if(key==='semstatus'){ contratosFiltro.status='__SEMSTATUS__'; }
+  switchTab('contratos');
+  syncContratosToolbar();
+  renderContratos();
+}
 
 function buildContratosPanel(){
   const el = document.getElementById('panel-contratos');
   const coords = [...new Set(DATA.contratos.map(c=>normCoord(c.coord)))].sort();
-  const statuses = [...new Set(DATA.contratos.map(c=>c.status))].sort();
+  const statuses = ['Ativo','Encerrado'];
 
   el.innerHTML = `
     <div class="card">
       <div class="toolbar">
         <input type="text" id="ctSearch" placeholder="Buscar por contrato, fornecedor ou objeto...">
         <select id="ctCoord"><option value="">Todas coordenações</option>${coords.map(c=>`<option value="${c}">${c}</option>`).join('')}</select>
-        <select id="ctStatus"><option value="">Todos status</option>${statuses.map(s=>`<option value="${s}">${s}</option>`).join('')}</select>
+        <select id="ctStatus"><option value="">Todos status</option>${statuses.map(s=>`<option value="${s}">${s}</option>`).join('')}<option value="__SEMSTATUS__">Não informado</option></select>
         <span class="count" id="ctCount"></span>
       </div>
+      <div id="ctChip"></div>
       <div class="table-wrap">
         <table>
           <thead><tr>
@@ -316,7 +308,7 @@ function buildContratosPanel(){
 
   document.getElementById('ctSearch').addEventListener('input', e=>{contratosFiltro.q = e.target.value.toLowerCase(); renderContratos();});
   document.getElementById('ctCoord').addEventListener('change', e=>{contratosFiltro.coord = e.target.value; renderContratos();});
-  document.getElementById('ctStatus').addEventListener('change', e=>{contratosFiltro.status = e.target.value; renderContratos();});
+  document.getElementById('ctStatus').addEventListener('change', e=>{contratosFiltro.status = e.target.value; contratosFiltro.vencWindow=null; renderContratos();});
   el.querySelectorAll('thead th[data-key]').forEach(th=>{
     th.addEventListener('click', ()=>{
       const key = th.dataset.key;
@@ -325,14 +317,49 @@ function buildContratosPanel(){
       renderContratos();
     });
   });
+  syncContratosToolbar();
   renderContratos();
+}
+
+function syncContratosToolbar(){
+  const s = document.getElementById('ctSearch');
+  const co = document.getElementById('ctCoord');
+  const st = document.getElementById('ctStatus');
+  if(!s) return;
+  s.value = contratosFiltro.q;
+  co.value = contratosFiltro.coord;
+  st.value = contratosFiltro.status;
+  const chip = document.getElementById('ctChip');
+  const labels = {venc90:'Vencendo em até 90 dias', vencido:'Vencidos com status ativo'};
+  if(contratosFiltro.vencWindow!==null || contratosFiltro.status){
+    const parts = [];
+    if(contratosFiltro.status==='__SEMSTATUS__') parts.push('Status não informado');
+    else if(contratosFiltro.status) parts.push('Status: '+contratosFiltro.status);
+    if(contratosFiltro.vencWindow==='vencido') parts.push(labels.vencido);
+    else if(typeof contratosFiltro.vencWindow==='number') parts.push(labels.venc90);
+    chip.innerHTML = parts.length ? `<div class="filter-chip">Filtro ativo: ${parts.join(' · ')} <button id="ctClear">Limpar ×</button></div>` : '';
+    const clearBtn = document.getElementById('ctClear');
+    if(clearBtn) clearBtn.addEventListener('click', ()=>{
+      contratosFiltro = {q:'', coord:'', status:'', vencWindow:null};
+      syncContratosToolbar(); renderContratos();
+    });
+  } else {
+    chip.innerHTML = '';
+  }
 }
 
 function renderContratos(){
   let rows = DATA.contratos.filter(c=>{
     const coordN = normCoord(c.coord);
     if(contratosFiltro.coord && coordN!==contratosFiltro.coord) return false;
-    if(contratosFiltro.status && c.status!==contratosFiltro.status) return false;
+    if(contratosFiltro.status==='__SEMSTATUS__'){
+      if(c.status==='Ativo' || c.status==='Encerrado') return false;
+    } else if(contratosFiltro.status && c.status!==contratosFiltro.status) return false;
+    if(contratosFiltro.vencWindow==='vencido'){
+      if(!(c.dias!==null && c.dias<0)) return false;
+    } else if(typeof contratosFiltro.vencWindow==='number'){
+      if(!(c.dias!==null && c.dias>=0 && c.dias<=contratosFiltro.vencWindow)) return false;
+    }
     if(contratosFiltro.q){
       const hay = (c.num+' '+c.fornecedor+' '+c.objeto).toLowerCase();
       if(!hay.includes(contratosFiltro.q)) return false;
